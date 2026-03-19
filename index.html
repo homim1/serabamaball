@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <title>CoreBall 150 Levels</title>
+    <style>
+        body {
+            margin: 0;
+            background: #111;
+            color: white;
+            font-family: Arial;
+            text-align: center;
+        }
+
+        #ui {
+            margin: 10px;
+            font-size: 18px;
+        }
+
+        canvas {
+            background: #1e1e1e;
+            margin: auto;
+            display: block;
+            border-radius: 10px;
+        }
+
+        .leaderboard {
+            background-color: #1e1e1e;
+            margin: auto;
+            display: block;
+            border-radius: 10px;
+            height: auto;
+            min-height: 30vh;
+        }
+
+        @keyframes levelFlash {
+            0% {
+                background-color: #1e1e1e;
+            }
+
+            50% {
+                background-color: black;
+            }
+
+            100% {
+                background-color: #1e1e1e;
+            }
+        }
+
+        .levelAnimation {
+            animation: levelFlash 0.6s ease;
+        }
+
+        .anchard {
+            text-decoration: none;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: rgb(80, 80, 80);
+            border-radius: 5px;
+            border: 2px solid rgb(47, 46, 46);
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <h1>CoreBall</h1>
+
+    <div id="ui" class="modus">
+
+        <i>curent mode : normal mod</i><br>
+        <a class="anchard" href="hardcore.html">hardcore</a>
+    </div>
+
+    <div id="ui">
+        Уровень: <span id="level">1</span> |
+        Шар: <span id="balls"></span>
+    </div>
+        <canvas id="game" width="400" height="520"></canvas>
+    <script>
+
+        const canvas = document.getElementById("game")
+        const ctx = canvas.getContext("2d")
+
+        const center = { x: 200, y: 200, r: 30 }
+
+        let level = 1
+        const MAX_LEVEL = 150
+
+        let speed = 0.02
+
+        let pins = []
+        let ballsLeft = 0
+
+        const PIN_DISTANCE = 120
+
+        let flyingBall = null
+
+        function levelData(l) {
+
+            return {
+
+                shoot: 5 + Math.floor(l * 0.7),
+
+                start: Math.floor(l * 0.4),
+
+                speed: 0.015 + (l * 0.0009),
+
+                direction: l % 2 ? 1 : -1
+
+            }
+
+        }
+
+        function loadLevel(l) {
+
+            const data = levelData(l)
+
+            pins = []
+            ballsLeft = data.shoot
+            speed = data.speed * data.direction
+
+            for (let i = 0; i < data.start; i++) {
+
+                pins.push({
+
+                    angle: (Math.PI * 2 / data.start) * i
+
+                })
+
+            }
+
+            updateUI()
+
+        }
+
+        function updateUI() {
+
+            document.getElementById("level").innerText = level
+            document.getElementById("balls").innerText = ballsLeft
+
+        }
+
+        function shoot() {
+
+            if (ballsLeft <= 0 || flyingBall) return
+
+            flyingBall = {
+
+                x: 200,
+                y: 480,
+                speed: 10
+
+            }
+
+            ballsLeft--
+
+            updateUI()
+
+        }
+
+        function nextLevel() {
+
+            canvas.classList.add("levelAnimation")
+
+            setTimeout(() => {
+                canvas.classList.remove("levelAnimation")
+            }, 600)
+
+            level++
+
+            if (level > MAX_LEVEL) {
+
+                alert("Ты прошёл игру!")
+                level = 1
+
+            }
+
+            loadLevel(level)
+
+        }
+
+        function gameOver() {
+
+            alert("Проигрыш")
+
+            loadLevel(level)
+
+        }
+
+        canvas.addEventListener("click", shoot)
+        canvas.addEventListener("touchstart", e => {
+            e.preventDefault()
+            shoot()
+        })
+
+        function update() {
+
+            for (let p of pins) {
+                p.angle += speed
+            }
+
+            if (flyingBall) {
+
+                flyingBall.y -= flyingBall.speed
+
+                let dx = flyingBall.x - center.x
+                let dy = flyingBall.y - center.y
+
+                let dist = Math.sqrt(dx * dx + dy * dy)
+
+                if (dist <= PIN_DISTANCE) {
+
+                    let angle = Math.atan2(dy, dx)
+
+                    let newX = center.x + Math.cos(angle) * PIN_DISTANCE
+                    let newY = center.y + Math.sin(angle) * PIN_DISTANCE
+
+                    for (let p of pins) {
+
+                        let px = center.x + Math.cos(p.angle) * PIN_DISTANCE
+                        let py = center.y + Math.sin(p.angle) * PIN_DISTANCE
+
+                        let dx2 = newX - px
+                        let dy2 = newY - py
+
+                        let distance = Math.sqrt(dx2 * dx2 + dy2 * dy2)
+
+                        if (distance < 20) {   // если шарики касаются
+
+                            flyingBall = null
+                            gameOver()
+                            return
+
+                        }
+
+                    }
+
+                    pins.push({ angle })
+
+                    flyingBall = null
+
+                    if (ballsLeft == 0) {
+
+                        setTimeout(nextLevel, 600)
+
+                    }
+
+                }
+
+            }
+
+        }
+
+        function draw() {
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+            ctx.fillStyle = "white"
+
+            ctx.beginPath()
+            ctx.arc(center.x, center.y, center.r, 0, Math.PI * 2)
+            ctx.fill()
+
+            ctx.strokeStyle = "white"
+
+            for (let p of pins) {
+
+                let x = center.x + Math.cos(p.angle) * PIN_DISTANCE
+                let y = center.y + Math.sin(p.angle) * PIN_DISTANCE
+
+                ctx.beginPath()
+                ctx.moveTo(center.x, center.y)
+                ctx.lineTo(x, y)
+                ctx.stroke()
+
+                ctx.beginPath()
+                ctx.arc(x, y, 7, 0, Math.PI * 2)
+                ctx.fill()
+
+            }
+
+            if (flyingBall) {
+
+                ctx.beginPath()
+                ctx.arc(flyingBall.x, flyingBall.y, 7, 0, Math.PI * 2)
+                ctx.fill()
+
+                ctx.beginPath()
+                ctx.moveTo(flyingBall.x, flyingBall.y)
+                ctx.lineTo(center.x, center.y)
+                ctx.stroke()
+
+            }
+
+            drawShooter()
+
+        }
+
+        function drawShooter() {
+
+            ctx.strokeStyle = "white"
+            ctx.lineWidth = 3
+
+            ctx.beginPath()
+            ctx.moveTo(200, 500)
+            ctx.lineTo(200, 470)
+            ctx.stroke()
+
+        }
+
+        function loop() {
+
+            update()
+            draw()
+
+            requestAnimationFrame(loop)
+
+        }
+
+        loadLevel(level)
+        loop()
+
+    </script>
+
+</body>
+
+</html>
